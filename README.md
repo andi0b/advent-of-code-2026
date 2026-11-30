@@ -10,6 +10,7 @@ Requires the .NET 11 SDK. Run `dotnet run` for all days, or `dotnet run -- 1` fo
 Run the tests with `dotnet test -p:test=true`.
 
 ## See also my previous solutions:
+- 2025 in F#: https://github.com/andi0b/advent-of-code-2025
 - 2024 in F#: https://github.com/andi0b/advent-of-code-2024
 - 2023 in F#: https://github.com/andi0b/advent-of-code-2023
 - 2022 in F#: https://github.com/andi0b/advent-of-code-2022
