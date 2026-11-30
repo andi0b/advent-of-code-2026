@@ -51,7 +51,7 @@ module Con =
 
         AnsiConsole.Write table
 
-let downloadAllDays maxDay =
+let downloadAllDays dayNumbers =
 
     let dotEnv path =
         if File.Exists path then
@@ -93,7 +93,7 @@ let downloadAllDays maxDay =
                     if Environment.GetEnvironmentVariable("AOC_SESSION") |> String.IsNullOrWhiteSpace then
                         AnsiConsole.MarkupLine "Skipping input download, because AOC_SESSION is unset"
                     else
-                        for day = 1 to maxDay do
+                        for day in dayNumbers do
                             if not (hasInput day) then
                                 ctx.Status <- $"Downloading input for Day {day}"
                                 do! downloadInput day
@@ -103,7 +103,7 @@ let downloadAllDays maxDay =
                 }
         )
 
-type DayRegex = Regex< @"Day(?<num>\d+)" >
+type DayRegex = Regex< @"\ADay(?<num>[0-9]{2})\z" >
 
 let days =
 
@@ -117,37 +117,31 @@ let days =
             && (t.DeclaringType = null)) // Ensure it's a top-level module
         |> Array.choose (fun t ->
             DayRegex().TryTypedMatch(t.Name)
-            |> Option.map (fun m -> (m.num.Value |> int, t)))
+            |> Option.bind (fun m ->
+                let day = int m.num.Value
+                if day >= 1 && day <= 25 then Some(day, t) else None))
         |> Map
 
-    let createDay i =
-        dayModules
-        |> Map.tryFind i
-        |> Option.map (fun t ->
+    dayModules
+    |> Map.map (fun day t ->
+        let propertyMethodInfo =
+            t.GetMethod("get_run", BindingFlags.Public ||| BindingFlags.Static)
 
-            let propertyMethodInfo =
-                t.GetMethod("get_run", BindingFlags.Public ||| BindingFlags.Static)
+        let functionMethodInfo =
+            t.GetMethod("run", BindingFlags.Public ||| BindingFlags.Static)
 
-            let functionMethodInfo =
-                t.GetMethod("run", BindingFlags.Public ||| BindingFlags.Static)
+        if propertyMethodInfo = null && functionMethodInfo = null then
+            failwith $"Type {t.Name} doesn't have a method 'run'"
 
-            if (propertyMethodInfo = null && functionMethodInfo = null) then
-                failwith $"Type {t.Name} doesn't have a method 'run'"
+        if propertyMethodInfo <> null then
+            (fun () ->
+                let run =
+                    propertyMethodInfo.Invoke(null, [||]) :?> (string -> ((unit -> string) * (unit -> string)))
 
-            if (propertyMethodInfo <> null) then
-                (fun () ->
-                    let run =
-                        propertyMethodInfo.Invoke(null, [||]) :?> (string -> ((unit -> string) * (unit -> string)))
-
-                    run (inputPath i))
-            else
-                (fun () ->
-                    functionMethodInfo.Invoke(null, [| inputPath i |]) :?> ((unit -> string) * (unit -> string))))
-
-        |> Option.defaultValue (fun () -> (fun () -> "skipped"), (fun () -> "skipped"))
-
-    let maxDay = dayModules |> Map.keys |> Seq.max
-    [ 1..maxDay ] |> List.map createDay
+                run (inputPath day))
+        else
+            (fun () ->
+                functionMethodInfo.Invoke(null, [| inputPath day |]) :?> ((unit -> string) * (unit -> string))))
 
 
 let runDays days =
@@ -182,23 +176,18 @@ let runDays days =
                         Con.printResultTable day part1 part2
         )
 
-let runAll () =
-    days
-    |> List.indexed
-    |> List.map (fun (day, impl) -> day + 1, impl)
-    |> List.rev
-    |> runDays
-
 open TryParser
 
 [<EntryPoint>]
 let Main args =
-    (downloadAllDays days.Length).Wait()
+    (downloadAllDays (Map.keys days)).Wait()
+
+    let discovered = days |> Map.toList |> List.rev
 
     match args with
     | [| Int day |] when day > 0 && day <= 25 ->
 
-        match days |> List.tryItem (day - 1) with
+        match Map.tryFind day days with
         | Some implementation ->
             Con.printHeader $"[gold1]Running[/] [gold1 bold]day {day}[/]"
             runDays [ (day, implementation) ]
@@ -208,14 +197,20 @@ let Main args =
             Con.printHeader $"[red bold]Could not find an implementation for day {day}[/]"
             1
 
-    | [| "latest" |] when days.Length > 0 ->
-        Con.printHeader $"[gold1]Running[/] [gold1 bold]latest[/] [gold1](day {days.Length})[/]"
-        runDays [ (days.Length, days |> List.last) ]
+    | [| "latest" |]
+    | [||] when List.isEmpty discovered ->
+        Con.printHeader "[red bold]No day implementations found[/]"
+        1
+
+    | [| "latest" |] ->
+        let day, implementation = List.head discovered
+        Con.printHeader $"[gold1]Running[/] [gold1 bold]latest[/] [gold1](day {day})[/]"
+        runDays [ day, implementation ]
         0
 
     | [||] ->
-        Con.printHeader $"[gold1]Running[/] [gold1 bold]all days[/] [gold1](1 - {days.Length})[/]"
-        runAll ()
+        Con.printHeader $"[gold1]Running[/] [gold1 bold]all {days.Count} implemented days[/]"
+        runDays discovered
         0
 
     | _ ->
