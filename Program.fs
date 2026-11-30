@@ -19,6 +19,7 @@ let inputPath day =
 
 let hasInput day =
     let path = inputPath day
+
     File.Exists path
     && (File.ReadLines path
         |> Seq.tryHead
@@ -77,8 +78,10 @@ let downloadAllDays dayNumbers =
 
     let downloadInput day =
         task {
-            let! response = httpClient.GetAsync($"https://adventofcode.com/{year}/day/{day}/input")
-            response.EnsureSuccessStatusCode |> ignore
+            let! response =
+                httpClient.GetAsync($"https://adventofcode.com/{year}/day/{day}/input")
+
+            response.EnsureSuccessStatusCode() |> ignore
             use stream = response.Content.ReadAsStream()
             use fileStream = File.Create(inputPath day)
             stream.CopyTo(fileStream)
@@ -96,8 +99,14 @@ let downloadAllDays dayNumbers =
                         for day in dayNumbers do
                             if not (hasInput day) then
                                 ctx.Status <- $"Downloading input for Day {day}"
-                                do! downloadInput day
-                                AnsiConsole.MarkupLineInterpolated $"Input for Day {day} [green]downloaded[/]"
+                                let! downloadResult = downloadInput day |> Task.catch
+
+                                AnsiConsole.MarkupLineInterpolated(
+                                    match downloadResult with
+                                    | Ok _ -> $"Input for Day {day} [green]downloaded[/]"
+                                    | Error e ->
+                                        $"Input for Day {day} [red]download failed[/]: {e.GetType().Name}: {e.Message}"
+                                )
 
                         AnsiConsole.MarkupLine ""
                 }
@@ -140,8 +149,7 @@ let days =
 
                 run (inputPath day))
         else
-            (fun () ->
-                functionMethodInfo.Invoke(null, [| inputPath day |]) :?> ((unit -> string) * (unit -> string))))
+            (fun () -> functionMethodInfo.Invoke(null, [| inputPath day |]) :?> ((unit -> string) * (unit -> string))))
 
 
 let runDays days =
@@ -162,8 +170,10 @@ let runDays days =
                     AnsiConsole.WriteLine ""
                     AnsiConsole.WriteLine ""
                     AnsiConsole.WriteLine ""
+
                     if not (hasInput day) then
-                        AnsiConsole.MarkupLineInterpolated $"[yellow]Skipping Day {day}:[/] no puzzle input in {inputPath day}"
+                        AnsiConsole.MarkupLineInterpolated
+                            $"[yellow]Skipping Day {day}:[/] no puzzle input in {inputPath day}"
                     else
                         ctx.Status <- $"[bold white]Running Day[/] [bold gold1]{day}[/] [bold silver]Part 1[/]"
 
