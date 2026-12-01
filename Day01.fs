@@ -1,16 +1,26 @@
 module aoc26.Day01
 
-let parse = Seq.map int >> Seq.toArray
+type SortDirection =
+    | Asc
+    | Desc
 
-let countById = Seq.groupBy id >> Seq.map (TupleEx.mapSnd Seq.length) >> Seq.toArray
+let solve sortDirection input =
+    let counted =
+        input
+        |> Seq.map int
+        |> Seq.groupBy id
+        |> Seq.map (TupleEx.mapSnd Seq.length)
+        |> Seq.toArray
 
-let part1 input =
-    let ids = input |> parse |> countById
-    ids |> Seq.sortByDescending snd |> Seq.take 3 |> Seq.map fst |> Seq.reduce (*)
+    let sorter =
+        match sortDirection with
+        | Asc -> Seq.sortBy
+        | Desc -> Seq.sortByDescending
 
-let part2 input =
-    let ids = input |> parse |> countById
-    ids |> Seq.sortBy snd |> Seq.take 3 |> Seq.map fst |> Seq.reduce (*)
+    counted |> sorter snd |> Seq.take 3 |> Seq.map fst |> Seq.reduce (*)
+
+let part1 = solve Desc
+let part2 = solve Asc
 
 let run = runReadAllLines part1 part2
 
