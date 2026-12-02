@@ -3,35 +3,27 @@
 open System
 
 let waypoints = "roygbv".ToCharArray()
-
-let getWaypointDistance a b =
-    let ia, ib =
-        waypoints |> Array.findIndex ((=) a), waypoints |> Array.findIndex ((=) b)
-
-    let diff = ib - ia
-    if diff > 0 then diff else waypoints.Length + diff
-
-let getColorAt i = waypoints[i % waypoints.Length]
+let iof c = Array.findIndex ((=) c) waypoints
 
 let part1 (input: string) =
-    (0, input.Trim())
-    ||> Seq.fold (fun p b ->
-        let a = getColorAt p
-        p + getWaypointDistance a b)
+    let distance a b =
+        let diff = iof b - iof a
+        if diff > 0 then diff else waypoints.Length + diff
 
+    let colorAt i = waypoints[i % waypoints.Length]
+
+    (0, input.Trim())
+    ||> Seq.fold (fun pos next -> pos + distance (colorAt pos) next)
 
 let part2 (input: string) =
-    let iof c = Array.findIndex ((=) c) waypoints
-
     let sorted =
-        input.Trim()
-        |> Seq.sortWith (fun a b ->
+        input.Trim().ToCharArray()
+        |> Array.sortWith (fun a b ->
             match a, b with
             | 'r', 'r' -> 0
             | 'r', _ -> -1
             | _, 'r' -> 1
-            | _ -> (iof b) - (iof a))
-        |> Seq.toArray
+            | _ -> iof b - iof a)
         |> String
 
     part1 sorted
