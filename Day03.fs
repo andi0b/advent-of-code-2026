@@ -39,12 +39,12 @@ let part1 (input: string array) =
 
 let part2 (input: string array) =
     let trees =
-        [|
+        [
             for row in 0 .. input.Length - 1 do
                 for col in 0 .. input[row].Length - 1 do
                     if input[row][col] = '#' then
                         col, row
-        |]
+        ]
 
     let inline isTopLeftSide (x1, y1) (x2, y2) = y1 >= y2 && x1 < x2
 
