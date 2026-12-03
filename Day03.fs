@@ -10,7 +10,7 @@ let part1 (input: string array) =
     let treesInRow row =
         input[row] |> Seq.indexed |> Seq.filter (fun x -> snd x = '#') |> Seq.map fst
 
-    let isTreeRect a b row =
+    let isTreeSquare a b row =
         if a >= b then
             failwith $"a must be smaller than b. row:{row} a:{a} b:{b}"
 
@@ -24,7 +24,7 @@ let part1 (input: string array) =
 
         seq {
             for a, b in combinations do
-                if isTreeRect a b row then
+                if isTreeSquare a b row then
                     (row, a, b)
         }
 
@@ -54,7 +54,7 @@ let part2 (input: string array) =
         else
             input[row][col] = '#'
 
-    let inline isRect (x1, y1) (x2, y2) =
+    let inline isSquare (x1, y1) (x2, y2) =
         let tilt = y1 - y2
         let length = x2 - x1
         let p3, p4 = (x1 + tilt, y1 + length), (x2 + tilt, y2 + length)
@@ -63,7 +63,7 @@ let part2 (input: string array) =
     [
         for a in trees do
             for b in trees do
-                if isTopLeftSide a b && isRect a b then
+                if isTopLeftSide a b && isSquare a b then
                     (a, b)
     ]
     |> List.length
