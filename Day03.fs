@@ -61,7 +61,7 @@ let part2 (input: string array) =
         treeAt p3 && treeAt p4
 
     Array.allPairs trees trees
-    |> Array.filter (fun x -> isTopLeftSide x && isRect x)
+    |> Array.Parallel.filter (fun x -> isTopLeftSide x && isRect x)
     |> Array.length
 
 let run = runReadAllLines part1 part2
