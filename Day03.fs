@@ -46,7 +46,7 @@ let part2 (input: string array) =
                         col, row
         |]
 
-    let inline isTopLeftSide ((x1, y1), (x2, y2)) = y1 >= y2 && x1 < x2
+    let inline isTopLeftSide (x1, y1) (x2, y2) = y1 >= y2 && x1 < x2
 
     let inline treeAt (col, row) =
         if row >= input.Length || col >= input[row].Length then
@@ -54,15 +54,19 @@ let part2 (input: string array) =
         else
             input[row][col] = '#'
 
-    let inline isRect ((x1, y1), (x2, y2)) =
+    let inline isRect (x1, y1) (x2, y2) =
         let tilt = y1 - y2
         let length = x2 - x1
         let p3, p4 = (x1 + tilt, y1 + length), (x2 + tilt, y2 + length)
         treeAt p3 && treeAt p4
 
-    Array.allPairs trees trees
-    |> Array.Parallel.filter (fun x -> isTopLeftSide x && isRect x)
-    |> Array.length
+    [
+        for a in trees do
+            for b in trees do
+                if isTopLeftSide a b && isRect a b then
+                    (a, b)
+    ]
+    |> List.length
 
 let run = runReadAllLines part1 part2
 
