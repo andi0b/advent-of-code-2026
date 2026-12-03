@@ -1,8 +1,5 @@
 ﻿module aoc26.Day03
 
-open FSharp.HashCollections
-open FSharp.Stats.Vector
-
 let part1 (input: string array) =
     let treeAt row col =
         if row >= input.Length || col >= input[row].Length then
@@ -39,32 +36,33 @@ let part1 (input: string array) =
 
     rects |> List.length
 
-type Point = (struct (int32 * int32))
 
 let part2 (input: string array) =
     let trees =
-        seq {
+        [|
             for row in 0 .. input.Length - 1 do
                 for col in 0 .. input[row].Length - 1 do
                     if input[row][col] = '#' then
-                        Point(col, row)
-        }
-        |> HashSet.ofSeq
+                        col, row
+        |]
 
-    let isTopLeftSide (struct (x1, y1), struct (x2, y2)) = y1 >= y2 && x1 < x2
+    let inline isTopLeftSide ((x1, y1), (x2, y2)) = y1 >= y2 && x1 < x2
 
-    let sides = Seq.allPairs trees trees |> Seq.filter isTopLeftSide
+    let inline treeAt (col, row) =
+        if row >= input.Length || col >= input[row].Length then
+            false
+        else
+            input[row][col] = '#'
 
-    let isRect (struct (x1, y1), struct (x2, y2)) =
+    let inline isRect ((x1, y1), (x2, y2)) =
         let tilt = y1 - y2
         let length = x2 - x1
-        let p3, p4 = struct (x1 + tilt, y1 + length), struct (x2 + tilt, y2 + length)
-        trees |> HashSet.contains p3 && trees |> HashSet.contains p4
+        let p3, p4 = (x1 + tilt, y1 + length), (x2 + tilt, y2 + length)
+        treeAt p3 && treeAt p4
 
-
-    sides |> Seq.filter isRect |> Seq.length
-
-
+    Array.allPairs trees trees
+    |> Array.filter (fun x -> isTopLeftSide x && isRect x)
+    |> Array.length
 
 let run = runReadAllLines part1 part2
 
