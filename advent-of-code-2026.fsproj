@@ -3,10 +3,14 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net11.0</TargetFramework>
+        <LangVersion>preview</LangVersion>
         <RootNamespace>aoc26</RootNamespace>
+        <Nullable>enable</Nullable>
+        <WarnOn>0021,0022,0052,1182,3390,3560</WarnOn>
+        <Features>$(Features);runtime-async=on</Features>
+
         <!-- Keep VSTest for the GitHub Actions logger. -->
         <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
-        <OtherFlags>$(OtherFlags) --test:GraphBasedChecking --test:ParallelOptimization --test:ParallelIlxGen --test:DumpCheckingGraph </OtherFlags>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(test)' != 'true'">
@@ -18,34 +22,34 @@
         <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
         <GenerateSelfRegisteredExtensions>false</GenerateSelfRegisteredExtensions>
     </PropertyGroup>
-    
+
     <ItemGroup>
-        <PackageReference Include="FParsec" Version="1.1.1" />
-        <PackageReference Include="FSharp.HashCollections" Version="0.3.4" />
-        <PackageReference Include="FSharp.Stats" Version="0.6.0" />
-        <PackageReference Include="MathNet.Numerics.FSharp" Version="5.0.0" />
-        <PackageReference Include="Plotly.NET" Version="6.0.0" />
-        <PackageReference Include="FSharp.Text.RegexProvider" Version="2.1.0" />
-        <PackageReference Include="Spectre.Console" Version="0.57.2" />
+        <PackageReference Include="FParsec" Version="1.1.1"/>
+        <PackageReference Include="FSharp.HashCollections" Version="0.3.4"/>
+        <PackageReference Include="FSharp.Stats" Version="0.6.0"/>
+        <PackageReference Include="MathNet.Numerics.FSharp" Version="5.0.0"/>
+        <PackageReference Include="Plotly.NET" Version="6.0.0"/>
+        <PackageReference Include="FSharp.Text.RegexProvider" Version="2.1.0"/>
+        <PackageReference Include="Spectre.Console" Version="0.57.2"/>
     </ItemGroup>
-    
+
     <ItemGroup>
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-        <PackageReference Include="xunit.v3" Version="4.0.3" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
-        <PackageReference Include="Unquote" Version="7.0.1" />
-        <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0"/>
+        <PackageReference Include="xunit.v3" Version="4.0.3"/>
+        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
+        <PackageReference Include="Unquote" Version="7.0.1"/>
+        <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5"/>
     </ItemGroup>
-    
+
     <ItemGroup>
-        <Content Include="Properties\launchSettings.json" />
-        <None Include=".gitignore" />
-        <None Include=".env*" />
-        <None Include="README.md" />
-        <None Include="inputs/*" />
-        <Compile Include="Prelude.fs" />
-        <Compile Include="Day*.fs" />
-        <Compile Include="Program.fs"  Condition="'$(test)' != 'true'" />
+        <Content Include="Properties\launchSettings.json"/>
+        <None Include=".gitignore"/>
+        <None Include=".env*"/>
+        <None Include="README.md"/>
+        <None Include="inputs/*"/>
+        <Compile Include="Prelude.fs"/>
+        <Compile Include="Day*.fs"/>
+        <Compile Include="Program.fs" Condition="'$(test)' != 'true'"/>
     </ItemGroup>
-    
+
 </Project>
