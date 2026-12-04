@@ -16,7 +16,6 @@ let minimalSequenceSize (expected: string) =
                     |> Seq.toList
 
                 match possibleChars with
-                | [ x ] -> [ x ]
                 | [ '?'; x ] -> [ x ]
                 | [ x; '?' ] -> [ x ]
                 | l -> l
