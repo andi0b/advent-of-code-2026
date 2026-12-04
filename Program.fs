@@ -133,23 +133,22 @@ let days =
 
     dayModules
     |> Map.map (fun day t ->
-        let propertyMethodInfo =
-            t.GetMethod("get_run", BindingFlags.Public ||| BindingFlags.Static)
+        let flags = BindingFlags.Public ||| BindingFlags.Static
 
-        let functionMethodInfo =
-            t.GetMethod("run", BindingFlags.Public ||| BindingFlags.Static)
-
-        if propertyMethodInfo = null && functionMethodInfo = null then
-            failwith $"Type {t.Name} doesn't have a method 'run'"
-
-        if propertyMethodInfo <> null then
-            (fun () ->
-                let run =
-                    propertyMethodInfo.Invoke(null, [||]) :?> (string -> ((unit -> string) * (unit -> string)))
-
-                run (inputPath day))
-        else
-            (fun () -> functionMethodInfo.Invoke(null, [| inputPath day |]) :?> ((unit -> string) * (unit -> string))))
+        match t.GetMethod("get_run", flags) with
+        | NonNull getter ->
+            fun () ->
+                match getter.Invoke(null, [||]) with
+                | :? (string -> (unit -> string) * (unit -> string)) as run -> run (inputPath day)
+                | _ -> failwith $"Type {t.Name}.get_run returned null or an unexpected type"
+        | Null ->
+            match t.GetMethod("run", flags) with
+            | NonNull methodInfo ->
+                fun () ->
+                    match methodInfo.Invoke(null, [| inputPath day |]) with
+                    | :? ((unit -> string) * (unit -> string)) as parts -> parts
+                    | _ -> failwith $"Type {t.Name}.run returned null or an unexpected type"
+            | Null -> failwith $"Type {t.Name} doesn't have a method 'run'")
 
 
 let runDays days =
