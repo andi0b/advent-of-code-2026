@@ -1,6 +1,5 @@
 ﻿module aoc26.Day05
 
-open FSharp.HashCollections
 open FSharp.Text.RegexProvider
 
 type Pattern = Regex< @"\[(?<inner>[a-z0-9\*/\->]*)\]" >
@@ -39,18 +38,18 @@ let apply num button =
 
 
 let part1 input =
-    let parsed = parse input
+    let buttons = parse input
 
     let combinations =
         [
             yield []
-            for i in parsed do
+            for i in buttons do
                 yield [ i ]
 
-                for j in parsed do
+                for j in buttons do
                     yield [ i; j ]
 
-                    for k in parsed do
+                    for k in buttons do
                         yield [ i; j; k ]
         ]
 
@@ -60,23 +59,21 @@ let part1 input =
     results |> List.distinct |> List.sum
 
 let part2 input =
-    let parsed = parse input
+    let buttons = parse input
 
-    let rec solve set =
-        let nums =
-            set
-            |> Seq.collect (fun num -> parsed |> Seq.map (apply num))
-            |> Seq.filter (fun num -> num < 10_000)
-            |> HashSet.ofSeq
+    let rec solve1 results nums =
+        let nums' =
+            nums
+            |> Seq.collect (fun num -> buttons |> Seq.map (apply num))
+            |> Seq.filter (fun num -> num < 10_000 && results |> Set.contains num |> not)
+            |> Set.ofSeq
 
-        let set' = HashSet.union set nums
+        let results' = Set.union nums' results
 
-        if (set |> HashSet.count) = (set' |> HashSet.count) then
-            set'
-        else
-            solve set'
+        if nums'.IsEmpty then results' else solve1 results' nums'
 
-    [ 0 ] |> HashSet.ofSeq |> solve |> Seq.sum
+    solve1 Set.empty ([ 0 ] |> Set) |> Seq.sum
+
 
 let run = runReadAllText part1 part2
 
