@@ -4,37 +4,20 @@ open FSharp.Text.RegexProvider
 
 type Pattern = Regex< @"\[(?<inner>[a-z0-9\*/\->]*)\]" >
 
-type Button =
-    | Number of int
-    | Multiply of int
-    | Divide of int
-    | Replace of int * int
-    | Oct
-    | Bksp
-
 let parse input =
     let digit c = int c - int '0'
 
-    [
-        for m in Pattern().TypedMatches(input) do
-            match m.inner.Value.ToCharArray() with
-            | [| x |] -> Number(digit x)
-            | [| '*'; x |] -> Multiply(digit x)
-            | [| '/'; x |] -> Divide(digit x)
-            | [| a; '-'; '>'; b |] -> Replace(digit a, digit b)
-            | [| 'o'; 'c'; 't' |] -> Oct
-            | [| 'b'; 'k'; 's'; 'p' |] -> Bksp
-            | _ -> failwith "err"
-    ]
-
-let apply num button =
-    match button with
-    | Number x -> num * 10 + x
-    | Multiply x -> num * x
-    | Divide x -> num / x
-    | Replace(a, b) -> (string num).Replace(string a, string b) |> int
-    | Oct -> $"%o{num}" |> int
-    | Bksp -> num / 10
+    Pattern().TypedMatches(input)
+    |> Seq.map _.inner.Value.ToCharArray()
+    |> Seq.map (function
+        | [| x |] -> fun num -> num * 10 + digit x
+        | [| '*'; x |] -> fun num -> num * digit x
+        | [| '/'; x |] -> fun num -> num / digit x
+        | [| a; '-'; '>'; b |] -> fun num -> (string num).Replace(a, b) |> int
+        | [| 'o'; 'c'; 't' |] -> fun num -> $"%o{num}" |> int
+        | [| 'b'; 'k'; 's'; 'p' |] -> fun num -> num / 10
+        | _ -> failwith "err")
+    |> Seq.toList
 
 
 let part1 input =
@@ -53,27 +36,23 @@ let part1 input =
                         yield [ i; j; k ]
         ]
 
-    let results =
-        combinations |> List.map (fun buttons -> (0, buttons) ||> List.fold apply)
-
+    let results = combinations |> List.map (List.fold (|>) 0)
     results |> List.distinct |> List.sum
 
 let part2 input =
     let buttons = parse input
 
-    let rec solve1 results nums =
+    let rec solve results nums =
         let nums' =
             nums
-            |> Seq.collect (fun num -> buttons |> Seq.map (apply num))
+            |> Seq.collect (fun num -> buttons |> Seq.map ((|>) num))
             |> Seq.filter (fun num -> num < 10_000 && results |> Set.contains num |> not)
             |> Set.ofSeq
 
         let results' = Set.union nums' results
+        if nums'.IsEmpty then results' else solve results' nums'
 
-        if nums'.IsEmpty then results' else solve1 results' nums'
-
-    solve1 Set.empty ([ 0 ] |> Set) |> Seq.sum
-
+    solve Set.empty ([ 0 ] |> Set) |> Seq.sum
 
 let run = runReadAllText part1 part2
 
