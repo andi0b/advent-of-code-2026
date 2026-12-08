@@ -3,8 +3,10 @@
 open System
 open System.Collections.Generic
 open System.IO
+open FSharp.Stats
 open FSharp.Text.RegexExtensions
 open FSharp.Text.RegexProvider
+open MathNet.Numerics.LinearAlgebra
 
 type RAt = Regex< @"(?<id>[A-Z]+) is at (?<x>\d+),(?<y>\d+)" >
 type RBetween = Regex< @"(?<id>[A-Z]+) is between (?<a>[A-Z]+) and (?<b>[A-Z]+)" >
@@ -16,7 +18,9 @@ type Point =
         X: int
         Y: int
     }
+
     override x.ToString() = $"{x.X},{x.Y}"
+    member x.toVector = vector [ double x.X; double x.Y ]
     static member (+)(a, b) = { X = a.X + b.X; Y = a.Y + b.Y }
     static member (-)(a, b) = { X = a.X - b.X; Y = a.Y - b.Y }
     static member (/)(a, b) = { X = a.X / b; Y = a.Y / b }
@@ -39,9 +43,6 @@ let parse input =
         for m in RRelative().TypedMatches(input) do
             yield Relative(m.id.Value, pt m.x.AsInt m.y.AsInt, m.ref.Value)
     }
-
-
-
 
 let part1 (input: string) =
     let instructions = parse input |> Seq.toList
@@ -68,11 +69,61 @@ let part1 (input: string) =
 
     loop instructions
 
-    locations |> Seq.map _.ToString() |>  String.concat "\n" |> fun t -> File.WriteAllText(@"day7_out.txt", t)
+    locations
+    |> Seq.map _.ToString()
+    |> String.concat "\n"
+    |> fun t -> File.WriteAllText(@"day7_out.txt", t)
 
     locations["SHOVEL"].ToString()
 
-let part2 (input: string) = 0
+type LinearEquation = (string * double) list * Vector<double>
+
+let linearEquations instructions : LinearEquation seq =
+    seq {
+        for i in instructions do
+            match i with
+            // id = p
+            | At(id, pt) -> yield [ (id, 1.0) ], pt.toVector
+
+            // id = other + vec
+            // id - other = vec
+            | Relative(id, vec, other) -> yield [ (id, 1.0); (other, -1.0) ], vec.toVector
+
+            // A -- ID -- B
+            // id - a = b - id
+            // 2id - a - b = 0
+            | Between(id, a, b) ->
+                yield [ (id, 2.0); (a, -1.0); (b, -1.0) ], vector [ 0.0; 0.0 ]
+    }
+
+let solveLinearEquations (equations: LinearEquation list) =
+    let points = equations |> Seq.collect (fst >> (List.map fst)) |> Seq.distinct |> Seq.toList
+    let pointsLookup = points |> Seq.mapi (fun i x -> (x, i)) |> Map
+
+    let matrix =
+        seq {
+            for row, (list, _) in equations |> Seq.indexed do
+                yield! list |> Seq.map (fun (id, value) -> (row, pointsLookup[id], value))
+        }
+        |> fun values -> Matrix<double>.Build.DenseOfIndexed(equations.Length, pointsLookup.Count, values)
+
+    let results = equations |> Seq.map snd |> Matrix<double>.Build.DenseOfRowVectors
+
+    let solution = matrix.Svd(true).Solve(results)
+
+    Seq.zip points (solution.EnumerateRows())
+
+
+let findPoint input id =
+    let instructions = parse input |> Seq.toList
+    let equations = linearEquations instructions |> Seq.toList
+    let results = solveLinearEquations equations
+    let vec = results |> Seq.find (fun (i, _) -> i = id) |> snd
+
+    $"{Math.Round(vec.Item 0, 1)},{Math.Round(vec.Item 1, 1)}"
+
+let part2 (input: string) =
+    findPoint input "X"
 
 let run = runReadAllText part1 part2
 
@@ -94,4 +145,5 @@ module tests =
     let ``Part 1 example`` () = part1 example =! "10185,13797"
 
     [<Fact>]
-    let ``Part 2 example`` () = part2 example =! 0
+    let ``Part 2 example`` () =
+        findPoint example "SHOVEL" =! "10185,13797"
