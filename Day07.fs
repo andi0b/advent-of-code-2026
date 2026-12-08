@@ -69,11 +69,6 @@ let part1 (input: string) =
 
     loop instructions
 
-    locations
-    |> Seq.map _.ToString()
-    |> String.concat "\n"
-    |> fun t -> File.WriteAllText(@"day7_out.txt", t)
-
     locations["SHOVEL"].ToString()
 
 type LinearEquation = (string * double) list * Vector<double>
