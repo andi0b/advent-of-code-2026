@@ -1,20 +1,17 @@
 ﻿module aoc26.Day10
 
+#nowarn 9
+
 open System
 open System.Collections.Generic
-open System.Runtime.InteropServices
 open System.Runtime.Intrinsics
 open System.Runtime.Intrinsics.X86
-open FSharp.Stats
-open Microsoft.FSharp.NativeInterop
-open Spectre.Console
 
-
-[<Struct; StructLayout(LayoutKind.Sequential)>]
+[<Struct>]
 type Point =
     {
-        X: sbyte
-        Y: sbyte
+        X: int
+        Y: int
     }
 
     override x.ToString() = $"{x.X},{x.Y}"
@@ -23,7 +20,7 @@ type Point =
     static member (/)(a, b) = { X = a.X / b; Y = a.Y / b }
 
 
-let inline pt x y = { X = sbyte x; Y = sbyte y }
+let inline pt x y = { X = x; Y = y }
 
 type Grid = char array array
 
@@ -33,10 +30,7 @@ module Grid =
     let dimensions (grid: Grid) = pt grid[0].Length grid.Length
 
     let inline inBounds p (grid: Grid) =
-        p.X >= 0y
-        && p.Y >= 0y
-        && grid.Length > int p.Y
-        && grid[int p.Y].Length > int p.X
+        p.X >= 0 && p.Y >= 0 && grid.Length > p.Y && grid[int p.Y].Length > p.X
 
     let inline at p grid =
         if inBounds p grid then grid[int p.Y][int p.X] else '#'
@@ -51,8 +45,8 @@ module Grid =
         let d = dimensions grid
 
         seq {
-            for x in 0y .. d.X - 1y do
-                for y in 0y .. d.Y - 1y do
+            for x in 0 .. d.X - 1 do
+                for y in 0 .. d.Y - 1 do
                     let p = pt x y
                     p, grid |> at p
         }
@@ -116,26 +110,16 @@ let part1 input =
 type Node = Vector256<int16>
 
 type NodeHelper(grid) =
-    do
-        let visited = Dictionary<Node, int>()
-        ()
-
     let x, y =
         let dimensions = grid |> Grid.dimensions
         int dimensions.X, int dimensions.Y
 
-    let toIdx point = (int point.Y) * x + (int point.X)
-
-    let toPoint idx =
-        {
-            X = sbyte (idx % x)
-            Y = sbyte (idx / x)
-        }
+    let toIdx point = point.Y * x + point.X
 
     let toVec (points: Point array) =
         let array = Array.zeroCreate<int16> 16
 
-        for i in 0 .. points.Length-1 do
+        for i in 0 .. points.Length - 1 do
             array[i] <- toIdx points[i] |> int16
 
         Vector256.Create(array)
@@ -154,10 +138,11 @@ type NodeHelper(grid) =
         allDirections
         |> Array.map (fun d -> Array.init 16 (fun i -> if i < vectorWidth then d else pt 0 0) |> toVec)
 
+
     member this.Robots = robots
     member this.Shelters = shelters
 
-    member this.gatherMax (node: Vector256<int16>) =
+    member this.gatherMax(node: Vector256<int16>) =
         use ptr = fixed map
 
         let idxLo = Avx2.ConvertToVector256Int32(node.GetLower())
@@ -189,99 +174,38 @@ type NodeHelper(grid) =
 
             Avx2.Permute4x64(packed.AsInt64(), 0xD8uy).AsInt16()
 
+        use ptr = fixed map
+        let valuesNode = gather ptr node
+
         allDirections
         |> Array.map (fun d ->
             let moved = node + d
-
-            use ptr = fixed map
-
-            let valuesNode = gather ptr node
             let valuesMoved = gather ptr moved
-
             let mask = Vector256.GreaterThan(valuesMoved, Vector256<int16>.Zero)
-
             let result = Vector256.ConditionalSelect(mask, moved, node)
-
             let valuesResult = Vector256.ConditionalSelect(mask, valuesMoved, valuesNode)
 
-            // Widen before summing to prevent int16 overflow
-            let sum =
-                Vector256.Sum(
-                    Avx2.ConvertToVector256Int32(valuesResult.GetLower())
-                    + Avx2.ConvertToVector256Int32(valuesResult.GetUpper())
-                )
+            let sum = Vector256.Sum(valuesResult)
 
             struct (result, sum))
         |> Array.sortBy vsnd
         |> Array.map vfst
 
-    //member _.Width = width
+let comparer =
+    { new IEqualityComparer<Vector256<int16>> with
+        member _.Equals(a, b) = a.Equals(b)
 
-    (*
-    member this.toPoints(vector: Node) =
-        let result = Array.zeroCreate<Point> this.Width
+        member _.GetHashCode(v) =
+            let x = v.GetLower() ^^^ v.GetUpper()
+            let x = x.GetLower() ^^^ x.GetUpper()
+            let x = x.AsInt32()
 
-        let source = MemoryMarshal.CreateReadOnlySpan(&vector, 1)
-
-        MemoryMarshal.Cast<Node, Point>(source).Slice(0, this.Width).CopyTo(result.AsSpan())
-
-        result
-
-    member this.toVector(points: Point[]) =
-        #nowarn FS0009
-        let ptr = NativePtr.stackalloc<sbyte> 32
-        let buffer = Span<sbyte>(NativePtr.toVoidPtr ptr, 32)
-        #warnon FS0009
-
-        buffer.Clear()
-        MemoryMarshal.Cast<Point, sbyte>(points.AsSpan()).CopyTo(buffer)
-
-        Vector256.LoadUnsafe(&buffer[0])
-
-    member this.allNodeMovements2 node grid =
-        let points = this.toPoints node
-        let moved = Array.zeroCreate<Node> 4
-
-        for i in 0..3 do
-            let movedPoints = Array.copy points
-
-            for j in 0 .. points.Length do
-                let moved = points[j] + allDirections[i]
-
-                match grid |> Grid.at moved with
-                | '#' -> ()
-                | _ -> movedPoints[j] <- moved
-
-            moved[i] <- this.toVector movedPoints
-
-        moved
-
-    member this.allPointMovements node grid =
-        let points = this.toPoints node
-
-        allDirections
-        |> Array.map (fun dir ->
-            points
-            |> Array.map (fun p ->
-                let moved = p + dir
-
-                match grid |> Grid.at moved with
-                | '#' -> p
-                | _ -> moved))
-
-let moveNode (node: Point Set) direction grid =
-    node
-    |> Seq.map (fun r ->
-        match grid |> Grid.at (r + direction) with
-        | '#' -> r
-        | _ -> (r + direction))
-    |> Set
-*)
-
+            x.GetElement(0) ^^^ x.GetElement(1)
+    }
 
 let part2 input =
     let solveGrid grid =
-        let visited = Dictionary<Node, int>()
+        let mutable visited = Dictionary<Node, int>(comparer)
         let nodeHelper = NodeHelper(grid)
 
         let shelters = nodeHelper.Shelters
