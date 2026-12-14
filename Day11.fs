@@ -28,16 +28,17 @@ module Range =
             None
 
     let joinMany (ranges: Range seq) =
-        let rec loop result remaining =
-            match remaining with
-            | cur :: next :: tail ->
-                match tryJoin cur next with
-                | Some joined -> loop result (joined :: tail)
-                | None -> loop (cur :: result) (next :: tail)
-            | _ -> remaining @ result
-
-        let orderedList = ranges |> Seq.sortBy _.Start |> Seq.toList
-        loop [] orderedList
+        ranges
+        |> Seq.sortBy _.Start
+        |> Seq.fold
+            (fun acc next ->
+                match acc with
+                | prev :: rest ->
+                    match tryJoin prev next with
+                    | Some joined -> joined :: rest
+                    | None -> next :: acc
+                | _ -> next :: acc)
+            []
 
     let tryFromMinMax min max =
         if max < min then
@@ -90,29 +91,20 @@ module Instruction =
         else
             acc
 
-    let unapply (acc: Range) instruction =
-        let passedThrough =
-            match snd instruction with
-            | Unconditional -> None
-            | LowerThan c -> acc |> Range.withStartAt c
-            | GreaterThan c -> acc |> Range.withEndAt c
+    let unapply (acc: Range) (operation, condition) =
+        let reversed =
+            match operation with
+            | Add x -> { acc with Start = acc.Start - x }
+            | Sub x -> { acc with Start = x - acc.End }
 
-        let transformed =
-            match instruction with
-            | _, Unconditional -> Some acc
-            | Add x, LowerThan c -> acc |> Range.withEndAt (c + x - 1L)
-            | Add x, GreaterThan c -> acc |> Range.withStartAt (c + x + 1L)
-            | Sub x, LowerThan c -> acc |> Range.withStartAt (x - c + 1L)
-            | Sub x, GreaterThan c -> acc |> Range.withEndAt (x - c - 1L)
-
-        let transformedBack =
-            transformed
-            |> Option.map (fun a ->
-                match fst instruction with
-                | Add x -> { a with Start = a.Start - x }
-                | Sub x -> { a with Start = x - a.End })
-
-        [ passedThrough; transformedBack ] |> List.choose id
+        match condition with
+        | Unconditional -> [ reversed ]
+        | LowerThan c ->
+            [ reversed |> Range.withEndAt (c - 1L); acc |> Range.withStartAt c ]
+            |> List.choose id
+        | GreaterThan c ->
+            [ reversed |> Range.withStartAt (c + 1L); acc |> Range.withEndAt c ]
+            |> List.choose id
 
 let part1 input =
     input |> Array.map Instruction.parse |> Array.fold Instruction.apply 2026L
