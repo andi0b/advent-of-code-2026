@@ -21,22 +21,14 @@ module Range =
 
         { Start = min; Length = max - min + 1L }
 
-    let inline tryJoin (a: Range) (b: Range) =
-        if a.End + 1L >= b.Start then
-            fromMinMax a.Start (max a.End b.End) |> Some
-        else
-            None
-
     let joinMany (ranges: Range seq) =
         ranges
         |> Seq.sortBy _.Start
         |> Seq.fold
             (fun acc next ->
                 match acc with
-                | prev :: rest ->
-                    match tryJoin prev next with
-                    | Some joined -> joined :: rest
-                    | None -> next :: acc
+                | prev :: rest when prev.Start + prev.Length >= next.Start ->
+                    fromMinMax prev.Start (max prev.End next.End) :: rest
                 | _ -> next :: acc)
             []
 
